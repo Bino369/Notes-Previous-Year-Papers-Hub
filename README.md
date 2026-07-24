@@ -131,10 +131,3 @@ Notes & Previous Year Papers Hub/
 - `GET /api/files/download/:id` - Secure file download stream (*Requires Auth*)
 
 ---
-
-## Key Points for Project Viva / Defense
-
-1. **Why MySQL + Node.js?**: Relational DB (MySQL) is ideal for strict relationships between users, subjects, and uploaded files using Foreign Keys (`FK`).
-2. **Password Security**: Passwords are never stored in plain text. `bcrypt` uses a salt factor of 10 to generate irreversible password hashes.
-3. **Session vs JWT**: Session-based auth (`express-session`) uses server-side memory/storage and sets an `httpOnly` session cookie (`connect.sid`) to mitigate XSS attacks.
-4. **File Storage Best Practices**: Heavy files (PDFs, docs) are kept on the local file system (`/uploads`), while only light metadata (filename, path, uploader ID) is saved in MySQL for database speed and optimization.
