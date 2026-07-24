@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Browse Resources - Notes & Papers Hub</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <!-- Navbar Container -->
+    <nav class="navbar" id="main-navbar">
+        <!-- Rendered dynamically by app.js -->
+    </nav>
+
+    <div class="container">
+        <!-- Filter Controls Panel -->
+        <div class="card" style="padding: 1.5rem; margin-bottom: 1.5rem;">
+            <h2 style="font-size: 1.25rem; margin-bottom: 1rem; color: var(--text-primary);">Search & Filter Resources</h2>
+            <form id="filters-form" onsubmit="applyFilters(event)">
+                <div class="filters-grid">
+                    <!-- Search Input -->
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="search-query">Search keyword</label>
+                        <input type="text" id="search-query" class="form-control" placeholder="Search filename or subject...">
+                    </div>
+
+                    <!-- Semester Select -->
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="filter-semester">Semester</label>
+                        <select id="filter-semester" class="form-control" onchange="loadSubjectsForFilter(this.value)">
+                            <option value="">All Semesters</option>
+                            <option value="1">Semester 1</option>
+                            <option value="2">Semester 2</option>
+                            <option value="3">Semester 3</option>
+                            <option value="4">Semester 4</option>
+                            <option value="5">Semester 5</option>
+                            <option value="6">Semester 6</option>
+                        </select>
+                    </div>
+
+                    <!-- Subject Select -->
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="filter-subject">Subject</label>
+                        <select id="filter-subject" class="form-control">
+                            <option value="">All Subjects</option>
+                        </select>
+                    </div>
+
+                    <!-- Resource Type Select -->
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="filter-type">Type</label>
+                        <select id="filter-type" class="form-control">
+                            <option value="">All Types</option>
+                            <option value="Notes">Notes</option>
+                            <option value="Previous Year Paper">Previous Year Paper</option>
+                            <option value="Assignment">Assignment</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <!-- Action Buttons -->
+                <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 1rem;">
+                    <button type="button" class="btn btn-secondary" onclick="resetFilters()" style="width: auto;">Clear Filters</button>
+                    <button type="submit" class="btn" style="width: auto;">Apply Search</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Files Result Table -->
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                <h2 class="card-title" style="margin-bottom: 0;">Available Documents</h2>
+                <span id="results-count" style="font-weight: 500; color: var(--text-secondary);">Found 0 resource(s)</span>
+            </div>
+            
+            <div class="table-container">
+                <table class="files-table">
+                    <thead>
+                        <tr>
+                            <th>Filename</th>
+                            <th>Semester</th>
+                            <th>Subject</th>
+                            <th>Type</th>
+                            <th>Uploaded By</th>
+                            <th>Date Added</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="files-table-body">
+                        <tr>
+                            <td colspan="7" class="text-center">Loading resources...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Client Scripts -->
+    <script src="/js/app.js"></script>
+    <script>
+        // Store subjects cache to populate filter list
+        let allSubjects = [];
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            // Check authentication first
+            const user = await checkAuthentication();
+            if (user) {
+                // Fetch and store all subjects for client-side search populate
+                await fetchSubjects();
+                loadFiles();
+            }
+        });
+
+        // Fetch subjects from the backend
+        async function fetchSubjects() {
+            try {
+                const response = await fetch('/api/files/subjects');
+                if (response.ok) {
+                    allSubjects = await response.json();
+                    populateSubjectDropdown(''); // Initially empty/all
+                }
+            } catch (err) {
+                console.error('Error getting subjects list:', err);
+            }
+        }
+
+        // Dynamically load subjects dropdown based on selected semester
+        function loadSubjectsForFilter(semester) {
+            populateSubjectDropdown(semester);
+        }
+
+        function populateSubjectDropdown(semester) {
+            const subjectSelect = document.getElementById('filter-subject');
+            subjectSelect.innerHTML = '<option value="">All Subjects</option>';
+
+            const filtered = semester 
+                ? allSubjects.filter(sub => sub.semester == semester) 
+                : allSubjects;
+
+            filtered.forEach(sub => {
+                const option = document.createElement('option');
+                option.value = sub.id;
+                option.textContent = sub.name;
+                subjectSelect.appendChild(option);
+            });
+        }
+
+        // Search form submit
+        function applyFilters(event) {
+            event.preventDefault();
+            loadFiles();
+        }
+
+        // Clear filter form
+        function resetFilters() {
+            document.getElementById('filters-form').reset();
+            populateSubjectDropdown('');
+            loadFiles();
+        }
+
+        // Fetch files matching filter inputs from server
+        async function loadFiles() {
+            const query = document.getElementById('search-query').value.trim();
+            const semester = document.getElementById('filter-semester').value;
+            const subject_id = document.getElementById('filter-subject').value;
+            const type = document.getElementById('filter-type').value;
+
+            // Construct Query String
+            const params = new URLSearchParams();
+            if (query) params.append('query', query);
+            if (semester) params.append('semester', semester);
+            if (subject_id) params.append('subject_id', subject_id);
+            if (type) params.append('type', type);
+
+            const tableBody = document.getElementById('files-table-body');
+            tableBody.innerHTML = '<tr><td colspan="7" class="text-center">Loading matched files...</td></tr>';
+
+            try {
+                const response = await fetch(`/api/files?${params.toString()}`);
+                if (!response.ok) throw new Error('Failed to fetch files.');
+                const files = await response.json();
+
+                // Update counter
+                document.getElementById('results-count').textContent = `Found ${files.length} resource(s)`;
+
+                if (files.length === 0) {
+                    tableBody.innerHTML = `
+                        <tr>
+                            <td colspan="7" class="empty-state">
+                                <h3>No files match your search criteria</h3>
+                                <p>Try adjusting your semester, subject, or search term.</p>
+                            </td>
+                        </tr>
+                    `;
+                    return;
+                }
+
+                tableBody.innerHTML = '';
+                files.forEach(file => {
+                    let typeBadgeClass = 'badge';
+                    if (file.type === 'Notes') typeBadgeClass += ' badge-notes';
+                    else if (file.type === 'Previous Year Paper') typeBadgeClass += ' badge-paper';
+                    else if (file.type === 'Assignment') typeBadgeClass += ' badge-assignment';
+
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td><strong>${escapeHTML(file.filename)}</strong></td>
+                        <td>Sem ${file.semester}</td>
+                        <td>${escapeHTML(file.subject_name)}</td>
+                        <td><span class="${typeBadgeClass}">${escapeHTML(file.type)}</span></td>
+                        <td>${escapeHTML(file.uploader_name)}</td>
+                        <td>${formatDate(file.upload_date)}</td>
+                        <td>
+                            <a href="/api/files/download/${file.id}" class="download-link">
+                                Download
+                            </a>
+                        </td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+
+            } catch (err) {
+                console.error(err);
+                tableBody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="text-center alert-danger" style="display: table-cell; padding: 1.5rem;">
+                            Error loading documents. Please try again.
+                        </td>
+                    </tr>
+                `;
+            }
+        }
+    </script>
+</body>
+</html>

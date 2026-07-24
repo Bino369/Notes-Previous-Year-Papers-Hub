@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Authentication - Notes & Papers Hub</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div class="container auth-container">
+        <div class="card">
+            <!-- Toggle between Login and Signup -->
+            <div class="auth-toggle">
+                <button id="toggle-login" class="auth-toggle-btn active" onclick="showForm('login')">Login</button>
+                <button id="toggle-signup" class="auth-toggle-btn" onclick="showForm('signup')">Signup</button>
+            </div>
+
+            <!-- Error and Success Banners -->
+            <div id="alert-banner" class="alert"></div>
+
+            <!-- LOGIN FORM -->
+            <form id="login-form" onsubmit="handleLoginSubmit(event)">
+                <div class="form-group">
+                    <label for="login-email">Email Address</label>
+                    <input type="email" id="login-email" class="form-control" placeholder="enter your college email" required autocomplete="email">
+                </div>
+                <div class="form-group">
+                    <label for="login-password">Password</label>
+                    <input type="password" id="login-password" class="form-control" placeholder="••••••••" required autocomplete="current-password">
+                </div>
+                <button type="submit" class="btn">Sign In</button>
+            </form>
+
+            <!-- SIGNUP FORM -->
+            <form id="signup-form" onsubmit="handleSignupSubmit(event)" style="display: none;">
+                <div class="form-group">
+                    <label for="signup-name">Full Name</label>
+                    <input type="text" id="signup-name" class="form-control" placeholder="e.g. John Doe" required autocomplete="name">
+                </div>
+                <div class="form-group">
+                    <label for="signup-email">Email Address</label>
+                    <input type="email" id="signup-email" class="form-control" placeholder="e.g. john@college.edu" required autocomplete="email">
+                </div>
+                <div class="form-group">
+                    <label for="signup-password">Password (min 6 chars)</label>
+                    <input type="password" id="signup-password" class="form-control" placeholder="••••••••" minlength="6" required autocomplete="new-password">
+                </div>
+                <button type="submit" class="btn">Create Account</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Client side script for auth handling -->
+    <script src="/js/app.js"></script>
+    <script>
+        // Toggle view between Login and Signup forms
+        function showForm(type) {
+            const loginForm = document.getElementById('login-form');
+            const signupForm = document.getElementById('signup-form');
+            const toggleLogin = document.getElementById('toggle-login');
+            const toggleSignup = document.getElementById('toggle-signup');
+            const alertBanner = document.getElementById('alert-banner');
+
+            alertBanner.style.display = 'none';
+
+            if (type === 'login') {
+                loginForm.style.display = 'block';
+                signupForm.style.display = 'none';
+                toggleLogin.classList.add('active');
+                toggleSignup.classList.remove('active');
+            } else {
+                loginForm.style.display = 'none';
+                signupForm.style.display = 'block';
+                toggleLogin.classList.remove('active');
+                toggleSignup.classList.add('active');
+            }
+        }
+
+        // Helper to show alert message
+        function showAlert(message, isSuccess = false) {
+            const banner = document.getElementById('alert-banner');
+            banner.textContent = message;
+            banner.className = isSuccess ? 'alert alert-success' : 'alert alert-danger';
+        }
+
+        // Handle Login form submission
+        async function handleLoginSubmit(event) {
+            event.preventDefault();
+            const email = document.getElementById('login-email').value.trim();
+            const password = document.getElementById('login-password').value;
+
+            try {
+                const response = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+                
+                const data = await response.json();
+
+                if (response.ok) {
+                    showAlert('Logged in successfully! Redirecting...', true);
+                    setTimeout(() => {
+                        window.location.href = '/index.html';
+                    }, 1000);
+                } else {
+                    showAlert(data.error || 'Login failed. Please check credentials.');
+                }
+            } catch (err) {
+                console.error(err);
+                showAlert('Network error. Failed to connect to server.');
+            }
+        }
+
+        // Handle Signup form submission
+        async function handleSignupSubmit(event) {
+            event.preventDefault();
+            const name = document.getElementById('signup-name').value.trim();
+            const email = document.getElementById('signup-email').value.trim();
+            const password = document.getElementById('signup-password').value;
+
+            try {
+                const response = await fetch('/api/auth/signup', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, email, password })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    showAlert('Registration successful! Logging in...', true);
+                    setTimeout(() => {
+                        window.location.href = '/index.html';
+                    }, 1000);
+                } else {
+                    showAlert(data.error || 'Signup failed.');
+                }
+            } catch (err) {
+                console.error(err);
+                showAlert('Network error. Failed to connect to server.');
+            }
+        }
+    </script>
+</body>
+</html>

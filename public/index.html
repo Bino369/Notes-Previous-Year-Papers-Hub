@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Notes & Papers Hub</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <!-- Navbar Container -->
+    <nav class="navbar" id="main-navbar">
+        <!-- Rendered dynamically by app.js -->
+    </nav>
+
+    <div class="container">
+        <!-- Welcome Banner -->
+        <div class="welcome-banner">
+            <div class="welcome-text">
+                <h1 id="welcome-header">Welcome back!</h1>
+                <p>Access notes, previous year question papers, and assignments uploaded by your peers.</p>
+            </div>
+            <div>
+                <a href="/upload.html" class="quick-action-btn">Upload Document</a>
+            </div>
+        </div>
+
+        <!-- System Statistics Grid -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <span class="stat-value" id="stat-total">0</span>
+                <span class="stat-label">Total Resources</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-value" id="stat-notes">0</span>
+                <span class="stat-label">Notes</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-value" id="stat-papers">0</span>
+                <span class="stat-label">Question Papers</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-value" id="stat-assignments">0</span>
+                <span class="stat-label">Assignments</span>
+            </div>
+        </div>
+
+        <!-- Recent Uploads Panel -->
+        <div class="card">
+            <h2 class="card-title">Recent Uploads</h2>
+            <div class="table-container">
+                <table class="files-table">
+                    <thead>
+                        <tr>
+                            <th>Filename</th>
+                            <th>Subject & Sem</th>
+                            <th>Type</th>
+                            <th>Uploaded By</th>
+                            <th>Upload Date</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recent-uploads-body">
+                        <tr>
+                            <td colspan="6" class="text-center">Loading resources...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Client Scripts -->
+    <script src="/js/app.js"></script>
+    <script>
+        // Once page is loaded and authentication check completes
+        window.addEventListener('DOMContentLoaded', async () => {
+            // Check auth first
+            const user = await checkAuthentication();
+            if (user) {
+                document.getElementById('welcome-header').textContent = `Welcome back, ${user.name}!`;
+                loadDashboardData();
+            }
+        });
+
+        // Fetch files to compute statistics and load the recent 5 files
+        async function loadDashboardData() {
+            try {
+                const response = await fetch('/api/files');
+                if (!response.ok) {
+                    throw new Error('Failed to load files data.');
+                }
+                const files = await response.json();
+
+                // 1. Calculate stats
+                let notesCount = 0;
+                let papersCount = 0;
+                let assignmentsCount = 0;
+
+                files.forEach(file => {
+                    if (file.type === 'Notes') notesCount++;
+                    else if (file.type === 'Previous Year Paper') papersCount++;
+                    else if (file.type === 'Assignment') assignmentsCount++;
+                });
+
+                document.getElementById('stat-total').textContent = files.length;
+                document.getElementById('stat-notes').textContent = notesCount;
+                document.getElementById('stat-papers').textContent = papersCount;
+                document.getElementById('stat-assignments').textContent = assignmentsCount;
+
+                // 2. Populate latest 5 uploads
+                const recentFiles = files.slice(0, 5);
+                const tableBody = document.getElementById('recent-uploads-body');
+
+                if (recentFiles.length === 0) {
+                    tableBody.innerHTML = `
+                        <tr>
+                            <td colspan="6" class="empty-state">
+                                <h3>No files uploaded yet</h3>
+                                <p>Be the first to share resources for your semester!</p>
+                            </td>
+                        </tr>
+                    `;
+                    return;
+                }
+
+                tableBody.innerHTML = '';
+                recentFiles.forEach(file => {
+                    let typeBadgeClass = 'badge';
+                    if (file.type === 'Notes') typeBadgeClass += ' badge-notes';
+                    else if (file.type === 'Previous Year Paper') typeBadgeClass += ' badge-paper';
+                    else if (file.type === 'Assignment') typeBadgeClass += ' badge-assignment';
+
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td><strong>${escapeHTML(file.filename)}</strong></td>
+                        <td>${escapeHTML(file.subject_name)} <span class="text-secondary">(Sem ${file.semester})</span></td>
+                        <td><span class="${typeBadgeClass}">${escapeHTML(file.type)}</span></td>
+                        <td>${escapeHTML(file.uploader_name)}</td>
+                        <td>${formatDate(file.upload_date)}</td>
+                        <td>
+                            <a href="/api/files/download/${file.id}" class="download-link">
+                                Download
+                            </a>
+                        </td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+
+            } catch (err) {
+                console.error(err);
+                document.getElementById('recent-uploads-body').innerHTML = `
+                    <tr>
+                        <td colspan="6" class="text-center alert-danger" style="display: table-cell; padding: 1.5rem;">
+                            Error loading dashboard data. Please try refreshing.
+                        </td>
+                    </tr>
+                `;
+            }
+        }
+    </script>
+</body>
+</html>

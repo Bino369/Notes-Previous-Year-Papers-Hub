@@ -1,0 +1,5 @@
+DBMS Unit 1 Notes: Entity-Relationship Model
+- Entities, Attributes, and Relationships
+- ER Diagram Symbols and Cardinality
+- Conversion of ER Schema to Relational Database Tables
+- Normalization (1NF, 2NF, 3NF, BCNF)

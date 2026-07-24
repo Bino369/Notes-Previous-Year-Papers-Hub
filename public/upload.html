@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Upload Document - Notes & Papers Hub</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <!-- Navbar Container -->
+    <nav class="navbar" id="main-navbar">
+        <!-- Rendered dynamically by app.js -->
+    </nav>
+
+    <div class="container" style="max-width: 650px;">
+        <div class="card">
+            <h2 class="card-title">Upload Study Material</h2>
+
+            <!-- Feedback Alert Banners -->
+            <div id="upload-alert" class="alert"></div>
+
+            <form id="upload-form" onsubmit="handleUploadSubmit(event)" enctype="multipart/form-data">
+                <!-- Semester Selection -->
+                <div class="form-group">
+                    <label for="upload-semester">Select Semester</label>
+                    <select id="upload-semester" class="form-control" onchange="loadSubjectsForSemester(this.value)" required>
+                        <option value="">-- Choose Semester --</option>
+                        <option value="1">Semester 1</option>
+                        <option value="2">Semester 2</option>
+                        <option value="3">Semester 3</option>
+                        <option value="4">Semester 4</option>
+                        <option value="5">Semester 5</option>
+                        <option value="6">Semester 6</option>
+                    </select>
+                </div>
+
+                <!-- Subject Selection (Dynamically populated based on Semester) -->
+                <div class="form-group">
+                    <label for="upload-subject">Select Subject</label>
+                    <select id="upload-subject" class="form-control" disabled required>
+                        <option value="">-- Select Semester First --</option>
+                    </select>
+                </div>
+
+                <!-- Document Type Selection -->
+                <div class="form-group">
+                    <label for="upload-type">Document Type</label>
+                    <select id="upload-type" class="form-control" required>
+                        <option value="">-- Choose Type --</option>
+                        <option value="Notes">Notes</option>
+                        <option value="Previous Year Paper">Previous Year Paper</option>
+                        <option value="Assignment">Assignment</option>
+                    </select>
+                </div>
+
+                <!-- File Picker -->
+                <div class="form-group">
+                    <label for="upload-file">Select File (PDF, image, doc, zip, etc. max 10MB)</label>
+                    <input type="file" id="upload-file" class="form-control" required>
+                </div>
+
+                <!-- Submit Button -->
+                <button type="submit" id="submit-btn" class="btn" style="margin-top: 1rem;">Upload Document</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Client Scripts -->
+    <script src="/js/app.js"></script>
+    <script>
+        // Load subjects dynamically when semester changes
+        async function loadSubjectsForSemester(semester) {
+            const subjectSelect = document.getElementById('upload-subject');
+            
+            // Clear previous subjects
+            subjectSelect.innerHTML = '';
+
+            if (!semester) {
+                subjectSelect.innerHTML = '<option value="">-- Select Semester First --</option>';
+                subjectSelect.disabled = true;
+                return;
+            }
+
+            try {
+                subjectSelect.innerHTML = '<option value="">Loading subjects...</option>';
+                subjectSelect.disabled = true;
+
+                const response = await fetch(`/api/files/subjects?semester=${semester}`);
+                if (!response.ok) {
+                    throw new Error('Failed to load subjects.');
+                }
+                const subjects = await response.json();
+
+                subjectSelect.innerHTML = '<option value="">-- Choose Subject --</option>';
+                subjects.forEach(subject => {
+                    const option = document.createElement('option');
+                    option.value = subject.id;
+                    option.textContent = subject.name;
+                    subjectSelect.appendChild(option);
+                });
+                subjectSelect.disabled = false;
+
+            } catch (err) {
+                console.error(err);
+                subjectSelect.innerHTML = '<option value="">Error loading subjects</option>';
+                showAlert('Error loading subjects for selected semester.', false);
+            }
+        }
+
+        // Alert helper function
+        function showAlert(message, isSuccess = false) {
+            const banner = document.getElementById('upload-alert');
+            banner.textContent = message;
+            banner.className = isSuccess ? 'alert alert-success' : 'alert alert-danger';
+        }
+
+        // Form submission handling
+        async function handleUploadSubmit(event) {
+            event.preventDefault();
+            
+            const submitBtn = document.getElementById('submit-btn');
+            const fileInput = document.getElementById('upload-file');
+            const subjectSelect = document.getElementById('upload-subject');
+            const typeSelect = document.getElementById('upload-type');
+
+            if (!fileInput.files[0]) {
+                showAlert('Please select a file first.');
+                return;
+            }
+
+            // Create Multipart Form Data payload
+            const formData = new FormData();
+            formData.append('subject_id', subjectSelect.value);
+            formData.append('type', typeSelect.value);
+            formData.append('file', fileInput.files[0]);
+
+            try {
+                showAlert('Uploading and saving document...', true);
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Uploading...';
+
+                const response = await fetch('/api/upload', {
+                    method: 'POST',
+                    body: formData // Fetch automatically sets correct content-type header for FormData
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    showAlert(`Success: "${data.filename}" uploaded successfully!`, true);
+                    
+                    // Reset Form
+                    document.getElementById('upload-form').reset();
+                    subjectSelect.innerHTML = '<option value="">-- Select Semester First --</option>';
+                    subjectSelect.disabled = true;
+                } else {
+                    showAlert(data.error || 'Failed to upload file.');
+                }
+
+            } catch (err) {
+                console.error(err);
+                showAlert('Network error: Could not reach the upload server.');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Upload Document';
+            }
+        }
+    </script>
+</body>
+</html>
