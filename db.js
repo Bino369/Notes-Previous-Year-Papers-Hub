@@ -1,25 +1,30 @@
 const mysql = require('mysql2/promise');
 
-// Build MySQL Connection Pool configuration safely for local or Vercel production
+// Build MySQL / TiDB Serverless Connection Pool optimized for Vercel production
 function createDbPool() {
-    const connectionUri = process.env.MYSQL_URL || process.env.DATABASE_URL || process.env.MYSQLURL || process.env.MYSQL_PUBLIC_URL;
+    const connectionUri = process.env.TIDB_URL || process.env.MYSQL_URL || process.env.DATABASE_URL || process.env.MYSQLURL || process.env.MYSQL_PUBLIC_URL;
 
     if (connectionUri) {
+        const isTiDB = connectionUri.includes('tidbcloud.com');
         try {
             const dbUrl = new URL(connectionUri);
             return mysql.createPool({
                 host: dbUrl.hostname,
-                port: dbUrl.port ? parseInt(dbUrl.port) : 3306,
+                port: dbUrl.port ? parseInt(dbUrl.port) : (isTiDB ? 4000 : 3306),
                 user: dbUrl.username,
                 password: decodeURIComponent(dbUrl.password),
-                database: dbUrl.pathname.replace(/^\//, ''),
+                database: dbUrl.pathname.replace(/^\//, '') || 'notes_hub',
                 waitForConnections: true,
-                connectionLimit: 10,
+                connectionLimit: 5,
+                maxIdle: 5,
+                idleTimeout: 60000,
                 queueLimit: 0,
+                enableKeepAlive: true,
+                keepAliveInitialDelay: 0,
                 ssl: process.env.DB_SSL === 'false' ? undefined : { rejectUnauthorized: false }
             });
         } catch (e) {
-            console.warn('Using raw database URI string connection:', e.message);
+            console.warn('Using direct URI string for MySQL/TiDB pool:', e.message);
             return mysql.createPool(connectionUri);
         }
     }
