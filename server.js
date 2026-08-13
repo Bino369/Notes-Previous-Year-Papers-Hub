@@ -19,6 +19,9 @@ if (!fs.existsSync(uploadsPath)) {
 }
 
 // --- MIDDLEWARES ---
+// Enable trust proxy for Vercel edge reverse proxy (crucial for secure cookies over HTTPS)
+app.set('trust proxy', 1);
+
 // Body parsing for JSON and URL-encoded forms
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -29,7 +32,8 @@ app.use(cookieSession({
     keys: [process.env.SESSION_SECRET || 'bca_notes_hub_secret_key_1298'],
     maxAge: 24 * 60 * 60 * 1000, // Session lasts for 1 day
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production'
+    secure: process.env.NODE_ENV === 'production',
+    httpOnly: true
 }));
 
 // Serve static frontend files from /public directory
