@@ -8,12 +8,13 @@ function createDbPool() {
         const isTiDB = connectionUri.includes('tidbcloud.com');
         try {
             const dbUrl = new URL(connectionUri);
+            const targetDb = dbUrl.pathname.replace(/^\//, '');
             return mysql.createPool({
                 host: dbUrl.hostname,
                 port: dbUrl.port ? parseInt(dbUrl.port) : (isTiDB ? 4000 : 3306),
                 user: dbUrl.username,
                 password: decodeURIComponent(dbUrl.password),
-                database: dbUrl.pathname.replace(/^\//, '') || 'notes_hub',
+                database: (targetDb && targetDb !== 'sys') ? targetDb : 'test',
                 waitForConnections: true,
                 connectionLimit: 5,
                 maxIdle: 5,
