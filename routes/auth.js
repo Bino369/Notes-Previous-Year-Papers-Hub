@@ -36,6 +36,7 @@ router.post('/signup', async (req, res) => {
         );
 
         // 4. Create session for the newly registered user (auto-login)
+        req.session = req.session || {};
         req.session.userId = result.insertId;
         req.session.userName = name;
         req.session.userEmail = email;
@@ -51,7 +52,10 @@ router.post('/signup', async (req, res) => {
         if (err.code === 'ECONNREFUSED' || err.code === 'ER_ACCESS_DENIED_ERROR' || err.code === 'ENOTFOUND' || err.code === 'ETIMEDOUT') {
             return res.status(500).json({ error: 'Database connection failed. Please ensure MySQL environment variables (MYSQL_URL or DB_HOST, DB_USER, DB_PASSWORD, DB_DATABASE) are configured in Vercel settings.' });
         }
-        return res.status(500).json({ error: 'Internal Server Error. Please try again later.' });
+        if (err.code === 'ER_DUP_ENTRY') {
+            return res.status(400).json({ error: 'User with this email already exists.' });
+        }
+        return res.status(500).json({ error: err.message || 'Internal Server Error. Please try again later.' });
     }
 });
 
@@ -82,6 +86,7 @@ router.post('/login', async (req, res) => {
         }
 
         // 3. Set session variables
+        req.session = req.session || {};
         req.session.userId = user.id;
         req.session.userName = user.name;
         req.session.userEmail = user.email;

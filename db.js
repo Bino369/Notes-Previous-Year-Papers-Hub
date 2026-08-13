@@ -42,10 +42,80 @@ function createDbPool() {
 
 const pool = createDbPool();
 
+// Automatically verify and create missing tables on connection
+async function initDbTables(connection) {
+    try {
+        await connection.query(`
+            CREATE TABLE IF NOT EXISTS users (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                name VARCHAR(100) NOT NULL,
+                email VARCHAR(100) NOT NULL UNIQUE,
+                password_hash VARCHAR(255) NOT NULL
+            )
+        `);
+
+        await connection.query(`
+            CREATE TABLE IF NOT EXISTS subjects (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                name VARCHAR(100) NOT NULL,
+                semester INT NOT NULL
+            )
+        `);
+
+        await connection.query(`
+            CREATE TABLE IF NOT EXISTS files (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                uploaded_by INT NOT NULL,
+                subject_id INT NOT NULL,
+                type ENUM('Notes', 'Previous Year Paper', 'Assignment') NOT NULL,
+                filename VARCHAR(255) NOT NULL,
+                filepath VARCHAR(255) NOT NULL,
+                upload_date DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        `);
+
+        // Check if subjects are populated
+        const [rows] = await connection.query('SELECT COUNT(*) AS count FROM subjects');
+        if (rows[0].count === 0) {
+            await connection.query(`
+                INSERT INTO subjects (name, semester) VALUES
+                ('Programming in C', 1),
+                ('Mathematical Foundation of Computer Science', 1),
+                ('Principles of Management', 1),
+                ('Technical Communication', 1),
+                ('Data Structures using C', 2),
+                ('Digital Electronics & Computer Organization', 2),
+                ('Discrete Mathematics', 2),
+                ('Environmental Studies', 2),
+                ('Object Oriented Programming using C++', 3),
+                ('Database Management Systems (DBMS)', 3),
+                ('Software Engineering', 3),
+                ('Computer Architecture', 3),
+                ('Java Programming', 4),
+                ('Operating Systems', 4),
+                ('Computer Networks', 4),
+                ('Web Technologies (HTML, CSS, JS)', 4),
+                ('Full stack Development', 5),
+                ('Cyber security', 5),
+                ('Disaster Management', 5),
+                ('Introduction to Data Science', 5),
+                ('Machine Learning', 5),
+                ('Software Development lab', 6),
+                ('Generative AI', 6),
+                ('Cloud Computing for Data Analytics', 6)
+            `);
+        }
+        console.log('Database tables verified and initialized.');
+    } catch (err) {
+        console.warn('Table initialization notice:', err.message);
+    }
+}
+
 // Test the database connection and log status
 pool.getConnection()
-    .then(connection => {
+    .then(async connection => {
         console.log('Database connected successfully.');
+        await initDbTables(connection);
         connection.release();
     })
     .catch(err => {
@@ -56,4 +126,5 @@ pool.getConnection()
     });
 
 module.exports = pool;
+
 
