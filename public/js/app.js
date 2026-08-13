@@ -3,7 +3,7 @@
 // Helper function to check if user is logged in and render navigation bar
 async function checkAuthentication() {
     try {
-        const response = await fetch('/api/auth/me');
+        const response = await fetch('/api/auth/me', { credentials: 'same-origin' });
         const data = await response.json();
 
         const currentPath = window.location.pathname;
@@ -65,7 +65,8 @@ async function handleLogout() {
     try {
         const response = await fetch('/api/auth/logout', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' }
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin'
         });
 
         const data = await response.json();

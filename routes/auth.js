@@ -48,6 +48,9 @@ router.post('/signup', async (req, res) => {
 
     } catch (err) {
         console.error('Signup error:', err);
+        if (err.code === 'ECONNREFUSED' || err.code === 'ER_ACCESS_DENIED_ERROR' || err.code === 'ENOTFOUND' || err.code === 'ETIMEDOUT') {
+            return res.status(500).json({ error: 'Database connection failed. Please ensure MySQL environment variables (MYSQL_URL or DB_HOST, DB_USER, DB_PASSWORD, DB_DATABASE) are configured in Vercel settings.' });
+        }
         return res.status(500).json({ error: 'Internal Server Error. Please try again later.' });
     }
 });
@@ -91,6 +94,9 @@ router.post('/login', async (req, res) => {
 
     } catch (err) {
         console.error('Login error:', err);
+        if (err.code === 'ECONNREFUSED' || err.code === 'ER_ACCESS_DENIED_ERROR' || err.code === 'ENOTFOUND' || err.code === 'ETIMEDOUT') {
+            return res.status(500).json({ error: 'Database connection failed. Please ensure MySQL environment variables (MYSQL_URL or DB_HOST, DB_USER, DB_PASSWORD, DB_DATABASE) are configured in Vercel settings.' });
+        }
         return res.status(500).json({ error: 'Internal Server Error. Please try again later.' });
     }
 });
@@ -99,27 +105,19 @@ router.post('/login', async (req, res) => {
 // POST /api/auth/logout
 // Destroys the current user session
 router.post('/logout', (req, res) => {
-    if (req.session.userId) {
-        const userName = req.session.userName;
-        req.session.destroy(err => {
-            if (err) {
-                console.error('Logout session destroy error:', err);
-                return res.status(500).json({ error: 'Failed to log out.' });
-            }
-            res.clearCookie('connect.sid'); // Clear session cookie
-            console.log(`User logged out: ${userName}`);
-            return res.json({ message: 'Logged out successfully.' });
-        });
-    } else {
-        return res.status(400).json({ error: 'No active session found.' });
+    const userName = req.session ? req.session.userName : null;
+    req.session = null; // Clear cookie session state
+    if (userName) {
+        console.log(`User logged out: ${userName}`);
     }
+    return res.json({ message: 'Logged out successfully.' });
 });
 
 // --- GET LOGGED IN USER PROFILE ---
 // GET /api/auth/me
 // Returns current session profile details if logged in
 router.get('/me', (req, res) => {
-    if (req.session.userId) {
+    if (req.session && req.session.userId) {
         return res.json({
             loggedIn: true,
             user: {
@@ -134,3 +132,4 @@ router.get('/me', (req, res) => {
 });
 
 module.exports = router;
+

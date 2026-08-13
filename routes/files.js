@@ -110,12 +110,22 @@ router.get('/download/:id', isAuthenticated, async (req, res) => {
         }
 
         const file = files[0];
-        const resolvedPath = path.resolve(file.filepath);
+        let resolvedPath = path.resolve(file.filepath);
 
-        // Check if file exists physically on disk
+        // Check if file exists physically on disk with fallback paths for Vercel
         if (!fs.existsSync(resolvedPath)) {
-            console.error(`Physical file not found at: ${resolvedPath}`);
-            return res.status(404).json({ error: 'Physical file not found on server.' });
+            const filenameOnly = path.basename(file.filepath);
+            const tmpPath = path.join('/tmp', 'uploads', filenameOnly);
+            const localPath = path.join(__dirname, '../uploads', filenameOnly);
+
+            if (fs.existsSync(tmpPath)) {
+                resolvedPath = tmpPath;
+            } else if (fs.existsSync(localPath)) {
+                resolvedPath = localPath;
+            } else {
+                console.error(`Physical file not found at: ${resolvedPath}`);
+                return res.status(404).json({ error: 'Physical file not found on server.' });
+            }
         }
 
         console.log(`Downloading file: ${file.filename} (Path: ${resolvedPath}) by user ID: ${req.session.userId}`);

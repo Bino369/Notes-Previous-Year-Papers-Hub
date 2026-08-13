@@ -5,10 +5,15 @@ const path = require('path');
 const fs = require('fs');
 const db = require('../db');
 
-// Ensure the local uploads folder exists
-const uploadDir = path.join(__dirname, '../uploads');
+const isVercel = Boolean(process.env.VERCEL);
+const uploadDir = isVercel ? path.join('/tmp', 'uploads') : path.join(__dirname, '../uploads');
+
 if (!fs.existsSync(uploadDir)) {
-    fs.mkdirSync(uploadDir, { recursive: true });
+    try {
+        fs.mkdirSync(uploadDir, { recursive: true });
+    } catch (err) {
+        console.warn('Upload directory creation notice:', err.message);
+    }
 }
 
 // Configure Multer Disk Storage

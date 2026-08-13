@@ -1,16 +1,21 @@
 const express = require('express');
-const session = require('express-session');
+const cookieSession = require('cookie-session');
 const path = require('path');
 const fs = require('fs');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Ensure local /uploads directory exists on server startup
-const uploadsPath = path.join(__dirname, 'uploads');
+// Ensure local or Vercel /tmp uploads directory exists
+const isVercel = Boolean(process.env.VERCEL);
+const uploadsPath = isVercel ? path.join('/tmp', 'uploads') : path.join(__dirname, 'uploads');
 if (!fs.existsSync(uploadsPath)) {
-    fs.mkdirSync(uploadsPath, { recursive: true });
-    console.log('Created local /uploads directory.');
+    try {
+        fs.mkdirSync(uploadsPath, { recursive: true });
+        console.log(`Created uploads directory at ${uploadsPath}`);
+    } catch (err) {
+        console.warn('Uploads directory creation notice:', err.message);
+    }
 }
 
 // --- MIDDLEWARES ---
@@ -18,16 +23,13 @@ if (!fs.existsSync(uploadsPath)) {
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Express Session configuration
-app.use(session({
-    secret: process.env.SESSION_SECRET || 'bca_notes_hub_secret_key_1298',
-    resave: false,
-    saveUninitialized: false,
-    cookie: {
-        secure: false, // Keep false for local HTTP development
-        httpOnly: true, // Prevent client-side JS access to session cookie (security best practice)
-        maxAge: 24 * 60 * 60 * 1000 // Session lasts for 1 day
-    }
+// Cookie Session configuration for stateless Vercel Serverless compatibility
+app.use(cookieSession({
+    name: 'notes_hub_session',
+    keys: [process.env.SESSION_SECRET || 'bca_notes_hub_secret_key_1298'],
+    maxAge: 24 * 60 * 60 * 1000, // Session lasts for 1 day
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production'
 }));
 
 // Serve static frontend files from /public directory
@@ -55,14 +57,19 @@ app.get('*', (req, res, next) => {
 // Global Error Handler
 app.use((err, req, res, next) => {
     console.error('Unhandled server error:', err);
-    return res.status(500).json({ error: 'Something went wrong on the server.' });
+    return res.status(500).json({ error: err.message || 'Something went wrong on the server.' });
 });
 
-// Start the Express server
-app.listen(PORT, () => {
-    console.log(`==================================================`);
-    console.log(` Notes & Previous Year Papers Hub is running!`);
-    console.log(` Server URL: http://localhost:${PORT}`);
-    console.log(` Database: mysql://root@127.0.0.1:3306/notes_hub`);
-    console.log(`==================================================`);
-});
+// Start server if executed directly
+if (require.main === module || !process.env.VERCEL) {
+    app.listen(PORT, () => {
+        console.log(`==================================================`);
+        console.log(` Notes & Previous Year Papers Hub is running!`);
+        console.log(` Server URL: http://localhost:${PORT}`);
+        console.log(`==================================================`);
+    });
+}
+
+// Export Express app for Vercel Serverless Functions
+module.exports = app;
+
